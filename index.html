@@ -1,0 +1,776 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>محاسبه‌گر ضریب U جدار</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700&family=Vazirmatn:wght@400;500;700&display=swap">
+<style>
+/* Layout: a wall section drawn to scale on top, then the calculation as one ledger from indoor air to outdoor air. */
+:root {
+  --bg: #e9eef1;
+  --sheet: #f8fafb;
+  --ink: #15242c;
+  --muted: #566973;
+  --rule: #cdd7dc;
+  --accent: #0a6b78;
+  --accent-ink: #ffffff;
+  --warm: #b4471f;
+  --cold: #2467a8;
+  --warn: #9a5b00;
+  --warn-bg: #fbf0d9;
+  --error: #b3261e;
+  --hatch: rgba(21, 36, 44, .3);
+  --m-mortar: #d9d3c6;
+  --m-concrete: #b9c1c6;
+  --m-polymer: #c9b7d6;
+  --m-wood: #c99d6b;
+  --m-earth: #b79a78;
+  --m-tile: #cf8b68;
+  --m-stone: #9aa6ae;
+  --m-glass: #a9d6da;
+  --m-insul: #f0d45c;
+  --m-bitumen: #5e5f63;
+  --m-metal: #7f8c99;
+  --m-air: #dcecf7;
+  --m-custom: #a7c7a2;
+  --font-body: "Vazirmatn", Tahoma, "Segoe UI", sans-serif;
+  --font-display: "Noto Kufi Arabic", "Vazirmatn", Tahoma, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10191e; --sheet: #182329; --ink: #e8eff2; --muted: #9db0ba; --rule: #2f3f47;
+    --accent: #4fb9c6; --accent-ink: #08252a; --warm: #f0935f; --cold: #7db5ec;
+    --warn: #eeb85f; --warn-bg: #33291a; --error: #f2857d; --hatch: rgba(16, 25, 30, .4);
+    --m-mortar: #a39d90; --m-concrete: #84909a; --m-polymer: #97839f; --m-wood: #a37b4e;
+    --m-earth: #8f775a; --m-tile: #a96c4d; --m-stone: #6f7c86; --m-glass: #6fa5aa;
+    --m-insul: #c9ae3f; --m-bitumen: #45464b; --m-metal: #5f6c79; --m-air: #30485a; --m-custom: #76967c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10191e; --sheet: #182329; --ink: #e8eff2; --muted: #9db0ba; --rule: #2f3f47;
+  --accent: #4fb9c6; --accent-ink: #08252a; --warm: #f0935f; --cold: #7db5ec;
+  --warn: #eeb85f; --warn-bg: #33291a; --error: #f2857d; --hatch: rgba(16, 25, 30, .4);
+  --m-mortar: #a39d90; --m-concrete: #84909a; --m-polymer: #97839f; --m-wood: #a37b4e;
+  --m-earth: #8f775a; --m-tile: #a96c4d; --m-stone: #6f7c86; --m-glass: #6fa5aa;
+  --m-insul: #c9ae3f; --m-bitumen: #45464b; --m-metal: #5f6c79; --m-air: #30485a; --m-custom: #76967c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.7; }
+.page {
+  max-width: 980px; margin: 0 auto;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 20px;
+}
+h1, h2 { font-family: var(--font-display); font-weight: 700; text-wrap: balance; margin: 0; }
+h1 { font-size: 1.65rem; line-height: 1.4; }
+h2 { font-size: 1.02rem; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 68ch; }
+.num, .ltr { font-variant-numeric: tabular-nums; }
+.ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; }
+
+/* result */
+.result { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
+.readout { padding: 20px 22px; border-inline-end: 1px solid var(--rule); display: grid; gap: 12px; align-content: start; }
+.u-label { color: var(--muted); font-size: .86rem; }
+.u-value { font-family: var(--font-display); font-weight: 700; font-size: 3.1rem; line-height: 1.25; color: var(--accent); font-variant-numeric: tabular-nums; }
+.u-unit { color: var(--muted); font-size: .85rem; }
+.facts { display: grid; gap: 2px; margin: 0; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.drawing { padding: 18px 20px; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.sides { display: flex; justify-content: space-between; font-size: .84rem; font-weight: 500; }
+.sides .in { color: var(--warm); }
+.sides .out { color: var(--cold); }
+.section { display: flex; height: 132px; gap: 1px; background: var(--ink); border-block: 1px solid var(--ink); border-inline: 3px solid var(--ink); }
+.section .empty { flex: 1; display: grid; place-items: center; background: var(--sheet); color: var(--muted); font-size: .9rem; padding: 0 12px; text-align: center; }
+.seg { flex: 1 1 0; min-width: 5px; display: grid; place-items: center; font-size: .78rem; font-weight: 700; color: #15242c; overflow: hidden; }
+.seg.off { opacity: .35; }
+.caption { color: var(--muted); font-size: .8rem; margin: 0; }
+.formula { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; font-size: .92rem; overflow-x: auto; white-space: nowrap; }
+
+.f-mortar { background: var(--m-mortar); }
+.f-concrete { background: radial-gradient(circle at 30% 40%, var(--hatch) 1px, transparent 1.5px) 0 0 / 9px 9px, var(--m-concrete); }
+.f-polymer { background: var(--m-polymer); }
+.f-wood { background: repeating-linear-gradient(0deg, var(--hatch) 0 1px, transparent 1px 8px), var(--m-wood); }
+.f-earth { background: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 11px), var(--m-earth); }
+.f-tile { background: repeating-linear-gradient(45deg, var(--hatch) 0 1px, transparent 1px 7px), var(--m-tile); }
+.f-stone { background: repeating-linear-gradient(45deg, var(--hatch) 0 1px, transparent 1px 5px), var(--m-stone); }
+.f-glass { background: var(--m-glass); }
+.f-insul { background: repeating-linear-gradient(90deg, var(--hatch) 0 1px, transparent 1px 5px), var(--m-insul); }
+.f-bitumen { background: var(--m-bitumen); color: #f4f6f7; }
+.f-metal { background: var(--m-metal); }
+.f-air { background: var(--m-air); }
+.f-custom { background: var(--m-custom); }
+
+/* settings */
+.settings { padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 14px 32px; }
+.setting { display: grid; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.setting legend { color: var(--muted); font-size: .84rem; padding: 0; margin-bottom: 6px; }
+.seg-ctl { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; }
+.seg-ctl label { padding: 4px 14px; cursor: pointer; font-size: .9rem; border-inline-start: 1px solid var(--rule); }
+.seg-ctl label:first-of-type { border-inline-start: 0; }
+.seg-ctl input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-ctl label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.seg-ctl label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* ledger */
+.ledger-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 14px 20px; border-bottom: 1px solid var(--rule); }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { background: transparent; border: 1px solid var(--rule); border-radius: 5px; padding: 3px 12px; cursor: pointer; font-size: .88rem; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; padding-block: 6px; }
+.btn.primary:hover { filter: brightness(1.08); color: var(--accent-ink); }
+.cols, .row {
+  display: grid; align-items: center; gap: 4px 12px;
+  grid-template-columns: 30px minmax(0, 1fr) 112px 82px 74px 92px;
+  padding: 8px 20px;
+}
+.cols { color: var(--muted); font-size: .8rem; border-bottom: 1px solid var(--rule); padding-block: 6px; }
+.cols span:nth-child(n+3) { text-align: center; }
+.row { border-bottom: 1px solid var(--rule); }
+.row.fixed { color: var(--muted); }
+.row.off { opacity: .55; }
+.chip { width: 26px; height: 26px; border-radius: 3px; display: grid; place-items: center; font-size: .78rem; font-weight: 700; color: #15242c; border: 1px solid var(--hatch); }
+.pick { text-align: start; background: none; border: 0; padding: 0; cursor: pointer; min-width: 0; line-height: 1.5; }
+.pick .name { display: block; font-weight: 500; }
+.pick:hover .name { color: var(--accent); }
+.pick .meta { display: block; color: var(--muted); font-size: .8rem; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); padding-inline-end: 7px; }
+.field input { width: 100%; min-width: 0; border: 0; background: none; padding: 3px 7px; text-align: center; direction: ltr; font-variant-numeric: tabular-nums; outline-offset: 0; }
+.field span { color: var(--muted); font-size: .76rem; }
+.cell { text-align: center; font-variant-numeric: tabular-nums; }
+.cell.r { font-weight: 700; }
+.share { display: block; height: 3px; background: var(--rule); margin-top: 2px; }
+.share i { display: block; height: 100%; background: var(--accent); }
+.acts { display: flex; justify-content: flex-end; gap: 2px; }
+.icon { width: 28px; height: 28px; border: 0; background: none; border-radius: 4px; cursor: pointer; color: var(--muted); font-size: 1rem; line-height: 1; }
+.icon:hover:not(:disabled) { background: var(--bg); color: var(--ink); }
+.icon:disabled { opacity: .3; cursor: default; }
+.msg { grid-column: 2 / -1; font-size: .82rem; color: var(--warn); }
+.msg.err { color: var(--error); }
+.custom { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: .85rem; color: var(--muted); }
+.custom .field { width: 130px; }
+.custom .wide { flex: 1 1 200px; min-width: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); padding: 3px 8px; }
+.custom label.pickset { display: grid; gap: 2px; font-size: .78rem; min-width: 0; }
+.custom select { border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); padding: 3px 6px; font-size: .86rem; color: var(--ink); max-width: 100%; }
+.add { padding: 12px 20px; border-bottom: 1px solid var(--rule); }
+.total { font-weight: 700; color: var(--ink); }
+.ledger-empty { padding: 22px 20px; color: var(--muted); border-bottom: 1px solid var(--rule); }
+
+.notice { background: var(--warn-bg); border-radius: 6px; padding: 10px 16px; font-size: .9rem; }
+.notes { padding: 14px 20px; }
+.notes summary { cursor: pointer; font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
+.notes ul { margin: 10px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; max-width: 75ch; }
+
+/* picker */
+dialog { width: min(680px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 32px)); padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); color: var(--ink); }
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+dialog::backdrop { background: rgba(10, 20, 25, .5); }
+.p-head { padding: 12px 16px; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.p-head input { width: 100%; border: 1px solid var(--rule); border-radius: 5px; background: var(--bg); padding: 6px 10px; }
+.p-list { overflow-y: auto; padding-bottom: 8px; }
+.p-group { position: sticky; top: 0; background: var(--sheet); padding: 8px 16px 4px; font-family: var(--font-display); font-size: .86rem; font-weight: 700; display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--rule); }
+.p-group i { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.p-sub { padding: 8px 16px 0; color: var(--muted); font-size: .8rem; }
+.p-item { display: grid; grid-template-columns: minmax(0, 1fr) 118px 54px; gap: 10px; width: 100%; text-align: start; border: 0; background: none; padding: 5px 16px; cursor: pointer; align-items: center; }
+.p-item:hover, .p-item:focus-visible { background: var(--bg); }
+.p-item .rho { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.p-item .lam { font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+.p-none { padding: 24px 16px; color: var(--muted); }
+
+@media (max-width: 760px) {
+  h1 { font-size: 1.35rem; }
+  .result { grid-template-columns: minmax(0, 1fr); }
+  .readout { border-inline-end: 0; border-bottom: 1px solid var(--rule); }
+  .cols { display: none; }
+  .row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .row .pick { grid-column: 2 / -1; }
+  .row .thick { grid-column: 2; }
+  .row .lam { display: none; }
+  .row.fixed .pick, .row.fixed .name-cell { grid-column: 2 / 3; }
+  .row.fixed .thick, .row.fixed .lam { display: none; }
+  .row .acts { grid-column: 2 / -1; }
+  .msg, .custom { grid-column: 2 / -1; }
+  .p-item { grid-template-columns: minmax(0, 1fr) 96px 46px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .share i { transition: width .15s ease; }
+}
+</style>
+
+<div class="page" dir="rtl" lang="fa">
+  <header>
+    <h1>محاسبه‌گر ضریب انتقال حرارت جدار</h1>
+    <p class="sub">لایه‌های جدار را از داخل به خارج بچینید تا U در همان لحظه حساب شود. مقادیر λ از پیوست ۷ و مقاومت آجر، بلوک، سقف تیرچه‌بلوک، لایهٔ هوا و سطوح از پیوست ۸ مبحث ۱۹، ویرایش ۱۳۸۹ است.</p>
+  </header>
+
+  <section class="sheet result" aria-label="نتیجه">
+    <div class="readout">
+      <div>
+        <div class="u-label">ضریب انتقال حرارت U</div>
+        <div class="u-value" id="uValue">—</div>
+        <div class="u-unit ltr">W/m²·K</div>
+      </div>
+      <dl class="facts">
+        <div><dt>مقاومت کل R</dt><dd id="rTotal">—</dd></div>
+        <div><dt>ضخامت کل</dt><dd id="dTotal">—</dd></div>
+      </dl>
+      <button class="btn" id="copyBtn" type="button">کپی نتیجه</button>
+    </div>
+    <div class="drawing">
+      <div class="sides"><span class="in">فضای داخل</span><span class="out" id="outLabel">فضای خارج</span></div>
+      <div class="section" id="section" role="img" aria-label="مقطع جدار"></div>
+      <p class="caption">مقطع به مقیاس ضخامت است و لایه‌های خیلی نازک حداقل عرض را می‌گیرند.</p>
+      <div class="formula" id="formula"></div>
+    </div>
+  </section>
+
+  <section class="sheet settings" aria-label="شرایط جدار">
+    <fieldset class="setting">
+      <legend>جدار در تماس با</legend>
+      <div class="seg-ctl" id="posCtl">
+        <label><input type="radio" name="pos" id="posExt" value="ext">فضای خارج</label>
+        <label><input type="radio" name="pos" id="posUnc" value="unc">فضای کنترل‌نشده</label>
+      </div>
+    </fieldset>
+    <fieldset class="setting">
+      <legend>زاویهٔ جدار و جهت جریان حرارت</legend>
+      <div class="seg-ctl" id="dirCtl">
+        <label><input type="radio" name="dir" id="dirH" value="h">عمودی، جریان افقی</label>
+        <label><input type="radio" name="dir" id="dirUp" value="up">افقی، رو به بالا</label>
+        <label><input type="radio" name="dir" id="dirDown" value="down">افقی، رو به پایین</label>
+      </div>
+    </fieldset>
+  </section>
+
+  <section class="sheet" aria-label="لایه‌ها">
+    <div class="ledger-head">
+      <h2>لایه‌ها از داخل به خارج</h2>
+      <div class="tools">
+        <button class="btn" id="sampleBtn" type="button">بارگذاری مثال</button>
+        <button class="btn" id="clearBtn" type="button">حذف همهٔ لایه‌ها</button>
+      </div>
+    </div>
+    <div class="cols" aria-hidden="true">
+      <span></span><span>مصالح</span><span>ضخامت d</span><span>λ</span><span>R</span><span></span>
+    </div>
+    <div id="ledger"></div>
+    <div class="add"><button class="btn primary" id="addBtn" type="button">افزودن لایه</button></div>
+    <div class="row fixed" id="reRow"></div>
+    <div class="row fixed total" id="totalRow"></div>
+  </section>
+
+  <div class="notice" id="sampleNotice" hidden>لایه‌های نمایش‌داده‌شده یک مثال است. برای جدار خودتان آن‌ها را تغییر دهید.</div>
+
+  <details class="sheet notes">
+    <summary>مبنای محاسبه و محدودیت‌ها</summary>
+    <ul>
+      <li>رابطه: R لایه برابر d/λ و U برابر ۱ تقسیم بر مجموع Ri، مقاومت لایه‌ها و Re است (پیوست ۶ و بند ۱۹-۳-۱-۳-۳).</li>
+      <li>Ri و Re از جدول ۱۱ پیوست ۸ و مقاومت لایهٔ هوای محبوس از جدول ۱۲ پیوست ۸ می‌آید. جدول ۱۲ فقط ضخامت‌های ۵ تا ۱۰۰ میلی‌متر را پوشش می‌دهد.</li>
+      <li>با لایهٔ هوای تهویه‌شده، تنها لایه‌های بین فضای داخل و این لایه حساب می‌شوند و Re برابر Ri گرفته می‌شود (پ۸-۱).</li>
+      <li>نتیجه U مقطع جاری است. پل‌های حرارتی (پیوست ۱۱) در آن نیامده و مقایسه با U مرجع انجام نمی‌شود.</li>
+      <li>آجر، بلوک و سقف تیرچه‌بلوک لایهٔ غیرهمگن‌اند و λ ندارند. مقاومت آن‌ها مستقیم از جدول‌های ۱۳ تا ۲۱ پیوست ۸ می‌آید و فقط برای ضخامت‌های همان جدول معتبر است.</li>
+      <li>جدول‌های ۱۸ تا ۲۱ مقاومت کل سقف را می‌دهند، پس پوشش بتنی را جداگانه اضافه نکنید. جدول ۱۸ و ۱۹ با پوشش ۵ سانتی‌متری تعریف شده‌اند. در جدول ۲۰ و ۲۱ ضخامت پوشش نیامده و ضخامت نمایش‌داده‌شده بدون آن است.</li>
+      <li>سه عدد جدول ۲۱ (پاشنهٔ ۳۰ میلی‌متر، عرض ۱۲۵ تا ۱۴۰، فاصلهٔ ۶۱ تا ۶۳) با ردیف‌های مجاور نمی‌خوانند و احتمالاً غلط چاپی‌اند. برنامه همان عدد کتاب را به کار می‌برد و هشدار می‌دهد.</li>
+      <li>برای محصولی که مقدار λ آن با گواهی فنی معتبر تعیین شده است، گزینهٔ «مصالح با λ از گواهی فنی» را به کار ببرید (بند ۱۹-۳-۱-۳-۳).</li>
+      <li>ردیف «گچ با سبک‌دانه یا با الیاف معدنی» در کتاب مقدار ندارد و در فهرست نیامده است.</li>
+      <li>داده‌ها از نسخهٔ ۱۳۸۹ مبحث ۱۹ است. برای پروژهٔ مشمول ویرایش‌های ۱۳۹۹ یا ۱۴۰۴، مقادیر را با همان ویرایش تطبیق دهید.</li>
+    </ul>
+  </details>
+</div>
+
+<dialog id="picker" dir="rtl" lang="fa" aria-label="انتخاب مصالح">
+  <div class="p-head">
+    <input id="pickerSearch" type="search" placeholder="جستجو: پشم سنگ، AAC، گچ، ۱۸۰۰ ..." autocomplete="off">
+    <button class="btn" id="pickerClose" type="button">بستن</button>
+  </div>
+  <div class="p-list" id="pickerList"></div>
+</dialog>
+
+<script src="data/mabhas19.js"></script>
+<script>
+(function () {
+  var D = window.M19;
+  var STORE_KEY = "m19-uvalue-v1";
+
+  // ---- numbers
+  var FA = "۰۱۲۳۴۵۶۷۸۹";
+  function fa(x) { return String(x).replace(/\d/g, function (d) { return FA[d]; }).replace(/\./g, "٫"); }
+  function fmt(x, n) { return fa(x.toFixed(n)); }
+  function fmtLam(x) {
+    if (x >= 10) return fa(String(x));
+    var s = String(x), dec = (s.split(".")[1] || "").length;
+    return fa(x.toFixed(Math.max(2, dec)));
+  }
+  function parseNum(v) {
+    if (v == null) return NaN;
+    var s = String(v).trim()
+      .replace(/[۰-۹]/g, function (d) { return FA.indexOf(d); })
+      .replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+      .replace(/[٫,\/]/g, ".");
+    return s === "" ? NaN : Number(s);
+  }
+  function rhoText(r) {
+    if (r[0] === ">") return "بیش از " + fa(r.slice(1));
+    if (r[0] === "<") return "کمتر از " + fa(r.slice(1));
+    var p = r.split("-");
+    return p.length === 2 ? fa(p[0]) + " تا " + fa(p[1]) : fa(r);
+  }
+
+  // ---- catalogue
+  var mats = {}, catalogue = [];
+  D.groups.forEach(function (g) {
+    g.subs.forEach(function (s, si) {
+      var items = s.rows.map(function (r, ri) {
+        var opt = r[3] || {};
+        var m = {
+          id: g.no + "-" + si + "-" + ri, name: r[0], sub: s.t, rho: r[1], lam: r[2], group: g.title, fam: g.fam,
+          page: opt.page || s.page, note: opt.note, minD: opt.minD, maxD: opt.maxD
+        };
+        m.full = (s.t && s.t !== r[0] ? s.t + "، " : "") + r[0];
+        mats[m.id] = m;
+        return m;
+      });
+      catalogue.push({ group: g, sub: s, items: items });
+    });
+  });
+  var comps = {};
+  D.comps.forEach(function (g) {
+    g.tables.forEach(function (t) {
+      t.items = t.rows.map(function (r, i) {
+        var c = { id: t.no + "-" + i, name: r[0], d: r[1], r: r[2], table: t.no, page: t.page, fam: t.fam || g.fam, use: g.use };
+        comps[c.id] = c;
+        return c;
+      });
+    });
+  });
+  var SLAB_NAMES = { 20: "تیرچه و بلوک پلی‌استایرن ساده", 21: "تیرچه و بلوک پلی‌استایرن با پاشنه" };
+
+  // ---- calculation
+  function slabLookup(l) {
+    var t = Number(l.tab) === 20 ? D.slab.t20 : D.slab.t21[l.dL];
+    return t[l.de][l.l0][l.le];
+  }
+  function slabSuspect(l) {
+    if (Number(l.tab) !== 21) return null;
+    return D.slab.suspect.filter(function (s) {
+      return s[0] === Number(l.dL) && s[1] === Number(l.de) && s[2] === Number(l.l0) && s[3] === Number(l.le);
+    })[0] || null;
+  }
+  function thickOf(l) {
+    if (l.kind === "comp") return comps[l.comp].d;
+    if (l.kind === "slab") return Number(l.de) * 10 + (Number(l.tab) === 21 ? Number(l.dL) : 0);
+    return parseNum(l.d);
+  }
+  function airBand(d) {
+    var b = D.air.bands;
+    for (var i = 0; i < b.length; i++) {
+      if (d >= b[i][0] && d <= b[i][1]) return i;
+    }
+    return -1;
+  }
+  function compute(st) {
+    var sf = D.surface[st.pos][st.dir];
+    var ri = sf[0], re = sf[1];
+    var vent = -1;
+    st.layers.forEach(function (l, i) { if (l.kind === "vent" && vent < 0) vent = i; });
+    if (vent >= 0) re = ri;
+    var rows = [], sum = 0, dSum = 0, bad = 0;
+    st.layers.forEach(function (l, i) {
+      var d = thickOf(l), row = { active: vent < 0 || i < vent, r: null, lam: null, table: null, err: "", warn: "" };
+      var hasD = isFinite(d) && d > 0;
+      if (hasD) dSum += d;
+      if (l.kind === "mat") {
+        var m = mats[l.mat];
+        row.lam = m.lam;
+        if (!hasD) row.err = "ضخامت را وارد کنید.";
+        else {
+          row.r = d / 1000 / m.lam;
+          if (m.maxD && d > m.maxD) row.warn = "این ردیف برای ضخامت تا " + fa(m.maxD) + " میلی‌متر است.";
+          if (m.minD && d <= m.minD) row.warn = "این ردیف برای ضخامت بیش از " + fa(m.minD) + " میلی‌متر است.";
+        }
+      } else if (l.kind === "lam") {
+        var lam = parseNum(l.lam);
+        row.lam = lam > 0 ? lam : null;
+        if (!(lam > 0)) row.err = "مقدار λ را وارد کنید.";
+        else if (!hasD) row.err = "ضخامت را وارد کنید.";
+        else row.r = d / 1000 / lam;
+      } else if (l.kind === "res") {
+        var r = parseNum(l.r);
+        if (!(r >= 0)) row.err = "مقاومت حرارتی را وارد کنید.";
+        else row.r = r;
+      } else if (l.kind === "comp") {
+        var c = comps[l.comp];
+        row.r = c.r; row.table = c.table;
+        if (c.use === "wall" && st.dir !== "h") row.warn = "این جدول برای دیوار است، ولی جدار افقی انتخاب شده است.";
+        if (c.use === "roof" && st.dir === "h") row.warn = "این جدول برای سقف است، ولی جدار عمودی انتخاب شده است.";
+      } else if (l.kind === "slab") {
+        row.r = slabLookup(l); row.table = Number(l.tab);
+        if (st.dir === "h") row.warn = "این جدول برای سقف است، ولی جدار عمودی انتخاب شده است.";
+        var sus = slabSuspect(l);
+        if (sus) row.warn = "عدد " + fmt(row.r, 2) + " در کتاب با ردیف‌های مجاور نمی‌خواند و احتمالاً غلط چاپی است. مقدار درست باید بین " + fmt(sus[4], 2) + " و " + fmt(sus[5], 2) + " باشد. آن را با نسخهٔ معتبر کتاب بررسی کنید.";
+      } else if (l.kind === "air") {
+        if (!hasD) row.err = "ضخامت را وارد کنید.";
+        else {
+          var b = airBand(d);
+          if (b < 0) row.err = "جدول ۱۲ برای این ضخامت مقدار ندارد. ضخامت‌های جدول: ۵ تا ۱۳، ۱۴ تا ۲۴، ۲۵ تا ۵۰ و ۵۱ تا ۱۰۰ میلی‌متر.";
+          else row.r = D.air[st.dir][b];
+        }
+      } else if (l.kind === "vent") {
+        row.r = 0;
+      }
+      if (row.active && row.err) bad++;
+      if (row.active && row.r != null) sum += row.r;
+      rows.push(row);
+    });
+    var hasActive = rows.some(function (r) { return r.active; }) && st.layers.length > 0;
+    var ok = hasActive && !bad && (vent !== 0);
+    var rTotal = ri + sum + re;
+    return { ri: ri, re: re, rows: rows, sum: sum, rTotal: ok ? rTotal : null, u: ok ? 1 / rTotal : null, dTotal: dSum, vent: vent, bad: bad };
+  }
+  window.M19calc = { compute: compute, mats: mats, comps: comps };
+
+  // ---- state
+  var uid = 1;
+  function mkLayer(o) { o.id = uid++; return o; }
+  function sample() {
+    return [
+      mkLayer({ kind: "mat", mat: find("گچ اندود داخلی", "1000-1300"), d: "20" }),
+      mkLayer({ kind: "mat", mat: find("چگالی اسمی ۶۰۰", "575-625"), d: "200" }),
+      mkLayer({ kind: "mat", mat: find("EPS", "19-24"), d: "50" }),
+      mkLayer({ kind: "mat", mat: find("اندود و ملات", "1800-2000"), d: "30" }),
+      mkLayer({ kind: "mat", mat: find("سخت", "2000-2190"), d: "20" })
+    ];
+  }
+  function find(name, rho) {
+    var k = Object.keys(mats).filter(function (id) { return mats[id].rho === rho && mats[id].name.indexOf(name) === 0; });
+    return k[0];
+  }
+  var state = { pos: "ext", dir: "h", layers: [] };
+  var isSample = false;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (D.surface[s.pos] && D.surface[s.pos][s.dir] && Array.isArray(s.layers)) {
+          state.pos = s.pos; state.dir = s.dir;
+          state.layers = s.layers.filter(function (l) {
+            return (l.kind !== "mat" || mats[l.mat]) && (l.kind !== "comp" || comps[l.comp]);
+          }).map(mkLayer);
+          return;
+        }
+      }
+    } catch (e) {}
+    state.layers = sample();
+    isSample = true;
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ pos: state.pos, dir: state.dir, layers: state.layers })); } catch (e) {}
+  }
+
+  // ---- view
+  var $ = function (id) { return document.getElementById(id); };
+  var ledger = $("ledger");
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function layerInfo(l) {
+    if (l.kind === "mat") {
+      var m = mats[l.mat];
+      return { fam: m.fam, name: m.full, meta: m.group + " · " + rhoText(m.rho) + " kg/m³ · پیوست ۷، ص " + fa(m.page), note: m.note };
+    }
+    if (l.kind === "comp") {
+      var c = comps[l.comp];
+      return { fam: c.fam, name: c.name, meta: "جدول " + fa(c.table) + " پیوست ۸، ص " + fa(c.page) };
+    }
+    if (l.kind === "slab") {
+      return { fam: "insul", name: "سقف " + SLAB_NAMES[l.tab], meta: "جدول " + fa(l.tab) + " پیوست ۸، ص " + (Number(l.tab) === 20 ? fa(103) : fa(104) + " و " + fa(105)) };
+    }
+    if (l.kind === "air") return { fam: "air", name: "لایهٔ هوای محبوس", meta: "جدول ۱۲ پیوست ۸" };
+    if (l.kind === "vent") return { fam: "air", name: "لایهٔ هوای تهویه‌شده", meta: "لایه‌های بعد از آن حساب نمی‌شوند" };
+    if (l.kind === "lam") return { fam: "custom", name: l.label || "مصالح با λ از گواهی فنی", meta: "مقدار واردشده توسط شما" };
+    return { fam: "custom", name: l.label || "لایه با مقاومت معلوم", meta: "مقدار واردشده توسط شما" };
+  }
+
+  function renderLedger() {
+    if (!state.layers.length) {
+      ledger.innerHTML = '<div class="row fixed" id="riRow"></div><div class="ledger-empty">هنوز لایه‌ای ندارید. با «افزودن لایه» از لایهٔ داخلی شروع کنید.</div>';
+      update();
+      return;
+    }
+    var html = '<div class="row fixed" id="riRow"></div>';
+    state.layers.forEach(function (l, i) {
+      var info = layerInfo(l), n = i + 1;
+      html += '<div class="row" data-id="' + l.id + '">' +
+        '<span class="chip f-' + info.fam + '">' + fa(n) + '</span>' +
+        '<button class="pick" type="button" data-act="pick" title="تغییر مصالح"><span class="name">' + esc(info.name) + '</span><span class="meta">' + esc(info.meta) + '</span></button>';
+      if (l.kind === "vent") html += '<span class="cell thick"></span>';
+      else if (l.kind === "comp" || l.kind === "slab") html += '<span class="cell thick">' + fa(thickOf(l)) + ' mm</span>';
+      else html += '<label class="field thick"><input id="d' + l.id + '" data-f="d" inputmode="decimal" aria-label="ضخامت لایه ' + fa(n) + ' به میلی‌متر" value="' + esc(l.d || "") + '"><span>mm</span></label>';
+      html += '<span class="cell lam" data-v="lam"></span><span class="cell r"><span data-v="r"></span><span class="share"><i data-v="share"></i></span></span>' +
+        '<span class="acts">' +
+        '<button class="icon" type="button" data-act="up" aria-label="جابه‌جایی به سمت داخل"' + (i === 0 ? " disabled" : "") + '>↑</button>' +
+        '<button class="icon" type="button" data-act="down" aria-label="جابه‌جایی به سمت خارج"' + (i === state.layers.length - 1 ? " disabled" : "") + '>↓</button>' +
+        '<button class="icon" type="button" data-act="del" aria-label="حذف لایه">×</button></span>';
+      if (l.kind === "lam") {
+        html += '<div class="custom"><input class="wide" id="n' + l.id + '" data-f="label" placeholder="نام مصالح" aria-label="نام مصالح" value="' + esc(l.label || "") + '">' +
+          '<label class="field"><input id="l' + l.id + '" data-f="lam" inputmode="decimal" aria-label="λ" value="' + esc(l.lam || "") + '"><span>W/m.K</span></label></div>';
+      }
+      if (l.kind === "res") {
+        html += '<div class="custom"><input class="wide" id="n' + l.id + '" data-f="label" placeholder="نام لایه، مثلاً بلوک سفالی" aria-label="نام لایه" value="' + esc(l.label || "") + '">' +
+          '<label class="field"><input id="r' + l.id + '" data-f="r" inputmode="decimal" aria-label="مقاومت حرارتی" value="' + esc(l.r || "") + '"><span>m²K/W</span></label></div>';
+      }
+      if (l.kind === "slab") html += slabControls(l);
+      if (info.note) html += '<div class="msg">' + esc(info.note) + '</div>';
+      html += '<div class="msg" data-v="msg" hidden></div></div>';
+    });
+    ledger.innerHTML = html;
+    update();
+  }
+
+  function slabSelect(l, f, label, opts) {
+    return '<label class="pickset">' + label + '<select id="' + f + l.id + '" data-f="' + f + '">' + opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (String(o[0]) === String(l[f]) ? " selected" : "") + '>' + o[1] + '</option>';
+    }).join("") + '</select></label>';
+  }
+  function slabControls(l) {
+    var is21 = Number(l.tab) === 21;
+    var cm = function (v) { return [v, fa(v) + " سانتی‌متر"]; };
+    var deList = Object.keys(is21 ? D.slab.t21[l.dL] : D.slab.t20).map(cm);
+    var html = '<div class="custom">';
+    if (is21) html += slabSelect(l, "dL", "ارتفاع پاشنه dL", Object.keys(D.slab.t21).map(function (v) { return [v, fa(v) + " میلی‌متر"]; }));
+    html += slabSelect(l, "de", is21 ? "ارتفاع بلوک از روی پاشنه de" : "ارتفاع بلوک de", deList);
+    html += slabSelect(l, "l0", "عرض پاشنهٔ تیرچه l₀", D.slab.l0.map(function (t, i) { return [i, t]; }));
+    html += slabSelect(l, "le", "فاصلهٔ محور به محور le", D.slab.le.map(function (t, i) { return [i, t]; }));
+    return html + "</div>";
+  }
+
+  function fixedRow(el, sym, label, r) {
+    el.innerHTML = '<span></span><span class="name-cell">' + label + '</span><span class="thick"></span><span class="lam cell"></span>' +
+      '<span class="cell r">' + fmt(r, 3) + '</span><span class="ltr" style="justify-self:end">' + sym + '</span>';
+  }
+
+  function update() {
+    var c = compute(state);
+    var airSide = state.pos === "ext" ? "فضای خارج" : "فضای کنترل‌نشده";
+    fixedRow($("riRow"), "Ri", "لایهٔ هوای مجاور سطح داخلی", c.ri);
+    fixedRow($("reRow"), "Re", c.vent >= 0 ? "لایهٔ هوای مجاور سطح خارجی (برابر Ri، به دلیل لایهٔ تهویه‌شده)" : "لایهٔ هوای مجاور سطح خارجی", c.re);
+    var tr = $("totalRow");
+    tr.innerHTML = '<span></span><span class="name-cell">مقاومت کل</span><span class="thick"></span><span class="lam cell"></span><span class="cell r">' +
+      (c.rTotal != null ? fmt(c.rTotal, 3) : "—") + '</span><span class="ltr" style="justify-self:end">R</span>';
+
+    state.layers.forEach(function (l, i) {
+      var row = ledger.querySelector('[data-id="' + l.id + '"]');
+      if (!row) return;
+      var rw = c.rows[i];
+      row.classList.toggle("off", !rw.active);
+      row.querySelector('[data-v="lam"]').textContent = l.kind === "air" ? "جدول ۱۲" : rw.table ? "جدول " + fa(rw.table) : (rw.lam != null ? fmtLam(rw.lam) : "—");
+      var thick = row.querySelector("span.thick");
+      if (thick && l.kind === "slab") thick.textContent = fa(thickOf(l)) + " mm";
+      row.querySelector('[data-v="r"]').textContent = !rw.active ? "حساب نمی‌شود" : (rw.r != null ? fmt(rw.r, 3) : "—");
+      var pct = c.rTotal && rw.active && rw.r ? rw.r / c.rTotal * 100 : 0;
+      row.querySelector('[data-v="share"]').style.width = pct.toFixed(1) + "%";
+      var msg = row.querySelector('[data-v="msg"]');
+      var text = rw.active ? (rw.err || rw.warn) : "";
+      msg.textContent = text;
+      msg.hidden = !text;
+      msg.classList.toggle("err", !!rw.err);
+    });
+
+    // readout
+    $("uValue").textContent = c.u != null ? fmt(c.u, 3) : "—";
+    $("rTotal").textContent = c.rTotal != null ? fmt(c.rTotal, 3) + " m²K/W" : "—";
+    $("dTotal").textContent = c.dTotal > 0 ? fa((c.dTotal / 10).toFixed(1).replace(/\.0$/, "")) + " سانتی‌متر" : "—";
+    $("outLabel").textContent = airSide;
+    $("formula").textContent = c.u != null
+      ? "U = 1 / (" + c.ri.toFixed(2) + " + " + c.sum.toFixed(3) + " + " + c.re.toFixed(2) + ") = " + c.u.toFixed(3)
+      : "U = 1 / (Ri + Σ d/λ + Re)";
+
+    // section
+    var sec = $("section");
+    if (!state.layers.length) {
+      sec.innerHTML = '<div class="empty">مقطع جدار اینجا رسم می‌شود.</div>';
+    } else {
+      sec.innerHTML = state.layers.map(function (l, i) {
+        var info = layerInfo(l), d = thickOf(l);
+        var grow = d > 0 ? d : (l.kind === "vent" ? 25 : 10);
+        var off = c.rows[i].active ? "" : " off";
+        var label = grow / Math.max(1, c.dTotal) > 0.035 ? fa(i + 1) : "";
+        return '<div class="seg f-' + info.fam + off + '" style="flex-grow:' + grow + '" title="' + esc(info.name) + '">' + label + '</div>';
+      }).join("");
+    }
+    $("sampleNotice").hidden = !isSample;
+    save();
+  }
+
+  // ---- picker
+  var dlg = $("picker"), plist = $("pickerList"), psearch = $("pickerSearch"), pickFor = null;
+  var SPECIAL = [
+    { kind: "air", name: "لایهٔ هوای محبوس", hint: "جدول ۱۲ پیوست ۸" },
+    { kind: "vent", name: "لایهٔ هوای تهویه‌شده", hint: "پ۸-۱" },
+    { kind: "lam", name: "مصالح با λ از گواهی فنی", hint: "ورود دستی λ" },
+    { kind: "res", name: "لایه با مقاومت معلوم", hint: "ورود دستی R" }
+  ];
+  function norm(s) {
+    return String(s).toLowerCase()
+      .replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[ةۀ]/g, "ه").replace(/ً|ٔ/g, "")
+      .replace(/[۰-۹]/g, function (d) { return FA.indexOf(d); })
+      .replace(/[‌\s\-،,()]+/g, "");
+  }
+  function drawPicker(q) {
+    var tokens = String(q).trim().split(/\s+/).filter(Boolean).map(norm);
+    var match = function (hay) { var h = norm(hay); return tokens.every(function (t) { return h.indexOf(t) >= 0; }); };
+    var html = "", count = 0;
+    var sp = SPECIAL.filter(function (s) { return match(s.name + " " + s.hint); });
+    if (sp.length) {
+      html += '<div class="p-group"><i class="f-custom"></i>لایه‌های ویژه</div>';
+      sp.forEach(function (s) {
+        count++;
+        html += '<button class="p-item" type="button" data-kind="' + s.kind + '"><span>' + s.name + '</span><span class="rho">' + s.hint + '</span><span class="lam"></span></button>';
+      });
+    }
+    D.comps.forEach(function (g) {
+      var head = false;
+      var title = function () {
+        if (head) return "";
+        head = true;
+        return '<div class="p-group"><i class="f-' + g.fam + '"></i>' + g.title + ' (پیوست ۸)</div>';
+      };
+      g.tables.forEach(function (t) {
+        var items = t.items.filter(function (c) { return match(g.title + " " + c.name + " جدول " + c.table); });
+        if (!items.length) return;
+        html += title() + '<div class="p-sub">جدول ' + fa(t.no) + '، ' + t.t + '</div>';
+        items.forEach(function (c) {
+          count++;
+          html += '<button class="p-item" type="button" data-comp="' + c.id + '"><span>' + esc(c.name) + '</span><span class="rho">R (m²K/W)</span><span class="lam">' + fmt(c.r, 2) + '</span></button>';
+        });
+      });
+      if (g.use === "roof") {
+        [20, 21].forEach(function (no) {
+          if (!match(g.title + " " + SLAB_NAMES[no] + " جدول " + no)) return;
+          count++;
+          html += title() + '<div class="p-sub">جدول ' + fa(no) + '</div>' +
+            '<button class="p-item" type="button" data-slab="' + no + '"><span>' + SLAB_NAMES[no] + '</span><span class="rho">انتخاب از جدول</span><span class="lam"></span></button>';
+        });
+      }
+    });
+    var last = null;
+    catalogue.forEach(function (c) {
+      var items = c.items.filter(function (m) { return match(c.group.title + " " + m.full + " " + m.rho + " " + rhoText(m.rho)); });
+      if (!items.length) return;
+      if (last !== c.group.no) {
+        html += '<div class="p-group"><i class="f-' + c.group.fam + '"></i>' + fa(c.group.no) + '. ' + c.group.title + '</div>';
+        last = c.group.no;
+      }
+      if (c.sub.t && c.sub.t !== c.group.title) html += '<div class="p-sub">' + c.sub.t + '</div>';
+      items.forEach(function (m) {
+        count++;
+        html += '<button class="p-item" type="button" data-mat="' + m.id + '"><span>' + esc(m.name) + '</span><span class="rho">' + rhoText(m.rho) + '</span><span class="lam">' + fmtLam(m.lam) + '</span></button>';
+      });
+    });
+    plist.innerHTML = count ? html : '<div class="p-none">مصالحی با این عبارت پیدا نشد. عبارت کوتاه‌تری را امتحان کنید یا از «مصالح با λ از گواهی فنی» استفاده کنید.</div>';
+    plist.scrollTop = 0;
+  }
+  function openPicker(layerId) {
+    pickFor = layerId;
+    psearch.value = "";
+    drawPicker("");
+    dlg.showModal();
+    psearch.focus();
+  }
+  function choose(patch) {
+    isSample = false;
+    if (pickFor == null) {
+      state.layers.push(mkLayer(Object.assign({ d: patch.kind === "air" ? "30" : "" }, patch)));
+    } else {
+      var l = state.layers.find(function (x) { return x.id === pickFor; });
+      if (l) Object.assign(l, patch);
+    }
+    dlg.close();
+    renderLedger();
+    var id = pickFor != null ? pickFor : state.layers[state.layers.length - 1].id;
+    var inp = $("d" + id);
+    if (inp && !inp.value) inp.focus();
+  }
+  plist.addEventListener("click", function (e) {
+    var b = e.target.closest(".p-item");
+    if (!b) return;
+    if (b.dataset.mat) choose({ kind: "mat", mat: b.dataset.mat });
+    else if (b.dataset.comp) choose({ kind: "comp", comp: b.dataset.comp });
+    else if (b.dataset.slab) choose({ kind: "slab", tab: b.dataset.slab, dL: "30", de: b.dataset.slab === "20" ? "20" : "12", l0: "0", le: "0" });
+    else choose({ kind: b.dataset.kind });
+  });
+  psearch.addEventListener("input", function () { drawPicker(psearch.value); });
+  $("pickerClose").addEventListener("click", function () { dlg.close(); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+
+  // ---- events
+  ledger.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]");
+    if (!b) return;
+    var row = b.closest("[data-id]"), id = Number(row.dataset.id);
+    var i = state.layers.findIndex(function (l) { return l.id === id; });
+    var act = b.dataset.act;
+    isSample = false;
+    if (act === "pick") { openPicker(id); return; }
+    if (act === "del") state.layers.splice(i, 1);
+    if (act === "up" && i > 0) state.layers.splice(i - 1, 0, state.layers.splice(i, 1)[0]);
+    if (act === "down" && i < state.layers.length - 1) state.layers.splice(i + 1, 0, state.layers.splice(i, 1)[0]);
+    renderLedger();
+  });
+  ledger.addEventListener("input", function (e) {
+    var f = e.target.dataset.f;
+    if (!f) return;
+    var id = Number(e.target.closest("[data-id]").dataset.id);
+    var l = state.layers.find(function (x) { return x.id === id; });
+    l[f] = e.target.value;
+    isSample = false;
+    update();
+  });
+  ledger.addEventListener("change", function (e) {
+    if (e.target.tagName === "SELECT") renderLedger();
+  });
+  function bindRadios(name, key) {
+    document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) {
+      r.checked = r.value === state[key];
+      r.addEventListener("change", function () { state[key] = r.value; update(); });
+    });
+  }
+  $("addBtn").addEventListener("click", function () { openPicker(null); });
+  $("sampleBtn").addEventListener("click", function () { state.layers = sample(); isSample = true; renderLedger(); });
+  $("clearBtn").addEventListener("click", function () { state.layers = []; isSample = false; renderLedger(); });
+  $("copyBtn").addEventListener("click", function () {
+    var c = compute(state), btn = $("copyBtn");
+    var side = state.pos === "ext" ? "فضای خارج" : "فضای کنترل‌نشده";
+    var lines = ["ضریب انتقال حرارت جدار، مبحث ۱۹ ویرایش ۱۳۸۹", "جدار در تماس با " + side];
+    state.layers.forEach(function (l, i) {
+      var rw = c.rows[i], info = layerInfo(l);
+      var dd = thickOf(l);
+      lines.push((i + 1) + ". " + info.name + (dd > 0 ? "، " + dd + " mm" : "") + (rw.lam != null ? "، λ=" + rw.lam : "") + (rw.table ? "، جدول " + rw.table : "") + (rw.active && rw.r != null ? "، R=" + rw.r.toFixed(3) : "، حساب نشده"));
+    });
+    lines.push("Ri=" + c.ri + "، Re=" + c.re);
+    lines.push(c.u != null ? "R کل=" + c.rTotal.toFixed(3) + " m²K/W، U=" + c.u.toFixed(3) + " W/m²K" : "محاسبه کامل نیست.");
+    var text = lines.join("\n");
+    var done = function (ok) {
+      btn.textContent = ok ? "کپی شد" : "کپی نشد";
+      setTimeout(function () { btn.textContent = "کپی نتیجه"; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  });
+
+  load();
+  bindRadios("pos", "pos");
+  bindRadios("dir", "dir");
+  renderLedger();
+})();
+</script>
